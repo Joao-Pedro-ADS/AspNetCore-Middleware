@@ -1,0 +1,91 @@
+@page "/"
+@inject HttpClient Http
+@inject AuthState Auth
+@implements IDisposable
+
+<PageTitle>Produtos</PageTitle>
+
+<h1>Produtos</h1>
+
+@if (Auth.IsLoggedIn)
+{
+    <p>
+        <span class="badge bg-success">Logado</span>
+        — você está vendo os preços.
+        <button class="btn btn-sm btn-outline-secondary ms-2" @onclick="Logout">Sair</button>
+    </p>
+}
+else
+{
+    <p>
+        <span class="badge bg-secondary">Visitante</span>
+        — preços ocultos. <a href="login">Faça login</a> para vê-los.
+    </p>
+}
+
+@if (_products is null)
+{
+    <p><em>Carregando...</em></p>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Produto</th>
+                <th>Preço</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var p in _products)
+            {
+                <tr>
+                    <td>@p.Name</td>
+                    <td>
+                        @if (p.Price is null)
+                        {
+                            <span class="text-muted">— faça login —</span>
+                        }
+                        else
+                        {
+                            @p.Price.Value.ToString("C")
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<ProductDto>? _products;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Auth.OnChange += OnAuthChanged;
+        await LoadProducts();
+    }
+
+    private async Task LoadProducts()
+    {
+        _products = null;
+        StateHasChanged();
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/products");
+        // Se houver token, ele vai no header. O middleware da API lê isso.
+        if (Auth.IsLoggedIn)
+        {
+            request.Headers.Authorization =
+                new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", Auth.Token);
+        }
+
+        var response = await Http.SendAsync(request);
+        _products = await response.Content.ReadFromJsonAsync<List<ProductDto>>();
+    }
+
+    private async void OnAuthChanged() => await LoadProducts();
+
+    private void Logout() => Auth.Logout();
+
+    public void Dispose() => Auth.OnChange -= OnAuthChanged;
+}

@@ -1,0 +1,51 @@
+@page "/login"
+@inject HttpClient Http
+@inject AuthState Auth
+@inject NavigationManager Nav
+
+<PageTitle>Login</PageTitle>
+
+<h1>Login</h1>
+
+<p class="text-muted">Use <strong>admin</strong> / <strong>123</strong> no exemplo.</p>
+
+<EditForm Model="_model" OnValidSubmit="DoLogin" style="max-width: 320px;">
+    <div class="mb-2">
+        <label class="form-label">Usuário</label>
+        <InputText class="form-control" @bind-Value="_model.Username" />
+    </div>
+    <div class="mb-2">
+        <label class="form-label">Senha</label>
+        <InputText type="password" class="form-control" @bind-Value="_model.Password" />
+    </div>
+    <button class="btn btn-primary" type="submit">Entrar</button>
+</EditForm>
+
+@if (_error is not null)
+{
+    <p class="text-danger mt-2">@_error</p>
+}
+
+@code {
+    private readonly LoginRequest _model = new();
+    private string? _error;
+
+    private async Task DoLogin()
+    {
+        _error = null;
+
+        var response = await Http.PostAsJsonAsync("/login", _model);
+        if (!response.IsSuccessStatusCode)
+        {
+            _error = "Usuário ou senha inválidos.";
+            return;
+        }
+
+        var result = await response.Content.ReadFromJsonAsync<LoginResponse>();
+        if (result is not null)
+        {
+            Auth.SetToken(result.Token);
+            Nav.NavigateTo("/");
+        }
+    }
+}
